@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../api/xmly_client.dart';
 import '../api/xmly_catalogue.dart';
+import '../api/xmly_discovery.dart';
 import '../api/xmly_history.dart';
 import '../models/xmly_models.dart';
 import '../storage/app_storage.dart';
@@ -928,7 +929,7 @@ class PlayerService {
                 hint.albumId.isNotEmpty && hint.albumId != album)) {
           throw const XmlyException('missing_track', '声音与专辑不匹配，请刷新重试');
         }
-        return hint?.officialPosition ?? xmlyPositive(hint?.orderNo);
+        return hint?.officialPosition;
       }
 
       var ordinal = ordinalFor(track);
@@ -942,19 +943,58 @@ class PlayerService {
           }),
         );
       }
-      final selectedPage =
-          page ??
-          (ordinal == null ? 1 : (ordinal - 1) ~/ xmlyAlbumPageSize + 1);
-      final result = await _admission(request, () {
+      Future<AlbumPage> readPage(int selectedPage) {
         AppLog.instance.trace(
-          "lib/services/player_service.dart::PlayerService.playAlbum.closure#1.closure#2",
+          'lib/services/player_service.dart::PlayerService.playAlbum.closure#1.readPage',
         );
-        return _albumPage(client, album, selectedPage);
-      });
+        return _admission(request, () {
+          AppLog.instance.trace(
+            'lib/services/player_service.dart::PlayerService.playAlbum.closure#1.readPage.closure#1',
+          );
+          return _albumPage(client, album, selectedPage);
+        });
+      }
+
+      var result = await readPage(
+        page ?? (ordinal == null ? 1 : (ordinal - 1) ~/ xmlyAlbumPageSize + 1),
+      );
+      if (!result.tracks.any((item) {
+        AppLog.instance.trace(
+          'lib/services/player_service.dart::PlayerService.playAlbum.closure#1.closure#2',
+        );
+        return item.id == id;
+      })) {
+        final hint = await _admission(request, () {
+          AppLog.instance.trace(
+            'lib/services/player_service.dart::PlayerService.playAlbum.closure#1.closure#3',
+          );
+          return XmlyDiscovery(client).locateTrack(albumId: album, trackId: id);
+        });
+        final offset = hint.absoluteOffset;
+        if (offset >= 0 && offset < result.total) {
+          // The location endpoint's order can differ from the album listing.
+          final candidates = {
+            offset ~/ xmlyAlbumPageSize + 1,
+            (result.total - 1 - offset) ~/ xmlyAlbumPageSize + 1,
+          }..remove(result.page);
+          for (final candidate in candidates) {
+            final located = await readPage(candidate);
+            if (located.tracks.any((item) {
+              AppLog.instance.trace(
+                'lib/services/player_service.dart::PlayerService.playAlbum.closure#1.closure#4',
+              );
+              return item.id == id;
+            })) {
+              result = located;
+              break;
+            }
+          }
+        }
+      }
       final tracks = result.tracks,
           index = result.tracks.indexWhere((track) {
             AppLog.instance.trace(
-              "lib/services/player_service.dart::PlayerService.playAlbum.closure#1.closure#3",
+              "lib/services/player_service.dart::PlayerService.playAlbum.closure#1.closure#5",
             );
             return track.id == id;
           });
@@ -963,7 +1003,7 @@ class PlayerService {
       }
       await _enqueueCommand(() async {
         AppLog.instance.trace(
-          "lib/services/player_service.dart::PlayerService.playAlbum.closure#1.closure#4",
+          "lib/services/player_service.dart::PlayerService.playAlbum.closure#1.closure#6",
         );
 
         if (intent != generation ||
@@ -976,7 +1016,7 @@ class PlayerService {
           tracks,
           index,
           album,
-          page: selectedPage,
+          page: result.page,
           total: result.total,
           accountIdentities: {
             if (accountIdentity != null)
