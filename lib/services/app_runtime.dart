@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:synchronized/synchronized.dart';
 
 import '../api/xmly_client.dart';
 import '../api/xmly_catalogue.dart';
@@ -214,6 +215,7 @@ class AppRuntime extends ChangeNotifier {
   final List<Future<void> Function()> settlementHandlers = [];
   final Map<String, DownloadState> _cachedDownloadStates = {};
   Future<void>? _restoreWork;
+  final _downloadFileActions = Lock();
   bool _restoreNeedsReload = false;
   bool get restoreNeedsReload {
     AppLog.instance.trace(
@@ -859,6 +861,30 @@ class AppRuntime extends ChangeNotifier {
     }
   }
 
+  Future<void> runDownloadFileAction(Future<void> Function() action) {
+    AppLog.instance.trace(
+      'lib/services/app_runtime.dart::AppRuntime.runDownloadFileAction',
+    );
+    return _downloadFileActions.synchronized(() {
+      AppLog.instance.trace(
+        'lib/services/app_runtime.dart::AppRuntime.runDownloadFileAction.closure#1',
+      );
+      _requireDownloadActions();
+      return AppLog.instance.runWithErrorScope(action);
+    });
+  }
+
+  Future<void> _drainDownloadFileActions() {
+    AppLog.instance.trace(
+      'lib/services/app_runtime.dart::AppRuntime._drainDownloadFileActions',
+    );
+    return _downloadFileActions.synchronized(() {
+      AppLog.instance.trace(
+        'lib/services/app_runtime.dart::AppRuntime._drainDownloadFileActions.closure#1',
+      );
+    });
+  }
+
   void _requireDownloadActions() {
     AppLog.instance.trace(
       'lib/services/app_runtime.dart::AppRuntime._requireDownloadActions',
@@ -963,6 +989,7 @@ class AppRuntime extends ChangeNotifier {
         "lib/services/app_runtime.dart::AppRuntime._restoreBackup.closure#1",
       );
       try {
+        await _drainDownloadFileActions();
         if (writeBackup != null) {
           await writeBackup();
           _restoreNeedsReload = true;
@@ -1241,6 +1268,7 @@ class AppRuntime extends ChangeNotifier {
         }
         lifecycleError = null;
         if (_release == null) {
+          await _drainDownloadFileActions();
           await quiesce();
           await settle();
           // From this point, services may be irreversibly closed. Keep the UI in
