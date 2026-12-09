@@ -45,3 +45,10 @@ Windows 构建命令见 `licenses/native/SOURCE-MATERIALS-INCOMPLETE.txt`。
 - [LinuxDo](https://linux.do/)
 - [Flutter](https://flutter.dev/) · [media-kit](https://github.com/media-kit/media-kit) · [Dio](https://pub.dev/packages/dio) · [FFmpeg](https://ffmpeg.org/)
 - [GitHub Issues](https://github.com/teikengstudio/XMPlus/issues) · [Telegram](https://t.me/+csbfHjIyqkoyNDA1)
+
+
+## 本 fork 的浏览器网页版
+
+本仓库在上游 Android / Windows 客户端之外保留独立的 `web/` 服务，可在可信局域网用浏览器搜索、收听、收藏和下载。无需 Flutter 编译，网页不另设访问密码，也不强制 HTTPS；喜马拉雅内容账号仍通过正规扫码登录，收听范围以实际权益为准。
+
+本次已同步上游 v1.2.7 源码；网页版本独立为 1.0.1，更新专辑目录 v2 接口，并保留跨页连续播放与旧接口降级。两者版本和功能范围不同，不能将原生客户端的全部改动视为网页已实现。安装、状态目录、功能边界和测试命令见 [网页版说明](web/README.md)。

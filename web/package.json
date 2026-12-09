@@ -1,10 +1,12 @@
 {
   "name": "taliabu-audiobooks",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "塔岛听书: 浏览器有声内容搜索、播放和下载",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.mjs",
     "check": "node --check server.mjs && node --check public/app.js"

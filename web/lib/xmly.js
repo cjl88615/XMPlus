@@ -5,7 +5,7 @@
  * 端点均来自网页端/移动端公开接口（参考 RSSHub ximalaya 路由与社区下载器的实现）：
  *   - 搜索：www.ximalaya.com/revision/search（core=album|track，匿名可用）
  *   - 专辑信息：www.ximalaya.com/revision/album/v1/simple（匿名可用）
- *   - 曲目列表：mobile.ximalaya.com/mobile/v1/album/track（匿名可用）
+ *   - 曲目列表：mobile.ximalaya.com/mobile/v1/album/track/v2（匿名可用）
  *   - 免费播放地址：m.ximalaya.com/tracks/{id}.json（play_path_64/32，匿名可用）
  *   - 登录态播放地址：www.ximalaya.com/mobile-playpage/track/v3/baseInfo（xm-sign + 1&_token，
  *     可解锁已购/VIP 曲目的加密地址，本地解密）
@@ -350,11 +350,12 @@ export async function albumTracks(albumId, pageId = 1, pageSize = 30) {
   const id = Number(albumId)
   if (!Number.isInteger(id) || id <= 0) throw new XmlyError('无效的专辑 ID', 'BAD_REQUEST', 400)
 
-  // 主路：旧版 m 站接口（字段全：付费标记/播放数/评论数）。
+  // 主路：mobile v2 目录（字段全：付费标记/播放数/评论数）。
+  // 保留 web 的匿名、单页按需请求和 revision 降级，不移植 Dart 的全量校验/拆页。
   // 部分专辑（多为播客类）已迁走，返回空列表或"已下架"——此时级联到
   // 网页播放器同款 /revision/play/v1/show（xm-sign 签名，列表可用但无付费标记）。
   const primaryErr = await (async () => {
-    const url = `${BASE_MOBILE}/mobile/v1/album/track/?albumId=${id}&pageSize=${pageSize}&pageId=${pageId}`
+    const url = `${BASE_MOBILE}/mobile/v1/album/track/v2?albumId=${id}&pageSize=${pageSize}&pageId=${pageId}`
     try {
       const { body } = await getJson(url, { headers: { referer: `${BASE}/album/${id}` } })
       if (body.ret === 0) {
@@ -366,7 +367,8 @@ export async function albumTracks(albumId, pageId = 1, pageSize = 30) {
             result: {
               tracks: list.map(normalizeMobileTrack),
               maxPageId: data.maxPageId || 1,
-              totalCount: data.totalCount || list.length,
+              // 0/缺省表示总数未知，不伪造为本页条数；maxPageId 可为动态下界。
+              totalCount: data.totalCount || 0,
               pageId: data.pageId || pageId,
             },
           }
